@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PDFium Helper WASM</title>
+<style>html {
+    color-scheme: light dark;
+    font: 16px system-ui
+}
+
+body {
+    max-width: 960px;
+    margin: 2rem auto;
+    padding: 0 1rem
+}
+
+fieldset {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    margin: 1rem 0
+}
+
+textarea {
+    box-sizing: border-box;
+    width: 100%;
+    height: 55vh;
+    font: inherit
+}
+
+button {
+    padding: .5rem 1rem
+}
+
+progress {
+    width: 100%
+}</style>
+<h1>PDFium Helper WASM</h1>
+<p>Local PDF text extraction and CJK reflow.</p>
+<input id="file" type="file" accept="application/pdf,.pdf">
+<fieldset>
+    <legend>Options</legend>
+    <label><input id="headers" type="checkbox"> Page headers</label><label><input id="reflow" type="checkbox" checked>
+    CJK reflow</label><label><input id="compact" type="checkbox"> Compact</label></fieldset>
+<button id="extract" disabled>Extract</button>
+<button id="cancel" disabled>Cancel</button>
+<button id="save" disabled>Save TXT</button>
+<p id="status" role="status">Initializing…</p>
+<progress id="progress" value="0" max="1"></progress>
+<textarea id="output" aria-label="Extracted text" spellcheck="false"></textarea>
+<script>
+    var pdfiumReady = new Promise((resolve, reject) => {
+        window.Module = {
+            locateFile: name => new URL('vendor/lib/' + name, location.href).href,
+            onRuntimeInitialized: () => resolve(window.Module), onAbort: reason => reject(new Error(String(reason)))
+        };
+    });
+</script>
+<script src="vendor/lib/pdfium.js"
+        onerror="document.getElementById('status').textContent='PDFium loader failed'"></script>
+<script type="module" src="app.js"></script>
+</html>

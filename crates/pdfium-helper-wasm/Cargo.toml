@@ -1,0 +1,16 @@
+[package]
+name = "pdfium-helper-wasm"
+version = "0.1.0"
+edition = "2021"
+description = "PDFium WebAssembly text extraction and CJK paragraph reflow"
+repository = "https://github.com/laisuk/pdfium-helper"
+rust-version = "1.75.0"
+publish = false
+license = "MIT"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+wasm-bindgen = "=0.2.117"
+pdfium-helper = { path = "../.." }

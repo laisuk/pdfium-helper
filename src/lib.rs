@@ -24,7 +24,9 @@
 //! `cargo doc -p pdfium-helper --no-deps --features pdfium-embed`.
 
 mod cjk_text;
+#[cfg(not(target_arch = "wasm32"))]
 mod pdfium_loader;
+#[cfg(not(target_arch = "wasm32"))]
 mod pdfium_text;
 mod punct_sets;
 mod reflow_helper;
@@ -34,7 +36,9 @@ mod utils;
 #[cfg(feature = "pdfium-embed")]
 mod zstd;
 
+#[cfg(not(target_arch = "wasm32"))]
 pub use pdfium_loader::{detect_platform_folder, PdfiumLibrary, PdfiumLoadError};
+#[cfg(not(target_arch = "wasm32"))]
 pub use pdfium_text::{
     extract_pdf_pages_with_callback_pdfium, extract_pdf_text_pdfium, PdfiumExtractError,
 };

@@ -59,6 +59,25 @@ pub fn reflow_cjk_paragraphs(text: &str, add_pdf_page_header: bool, compact: boo
     reflow_cjk_paragraphs_with_heading_regex(text, add_pdf_page_header, compact, None)
 }
 
+/// Compile a custom heading pattern and apply the standard reflow heuristics.
+#[doc(hidden)]
+pub fn reflow_with_heading_pattern(
+    text: &str,
+    page_headers: bool,
+    compact: bool,
+    pattern: &str,
+) -> Result<String, regex::Error> {
+    let heading = (!pattern.trim().is_empty())
+        .then(|| Regex::new(pattern))
+        .transpose()?;
+    Ok(reflow_cjk_paragraphs_with_heading_regex(
+        text,
+        page_headers,
+        compact,
+        heading.as_ref(),
+    ))
+}
+
 /// Advanced paragraph reflow with optional custom heading detection.
 ///
 /// This function behaves the same as [`reflow_cjk_paragraphs`], but allows

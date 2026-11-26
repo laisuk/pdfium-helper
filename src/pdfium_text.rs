@@ -1,10 +1,10 @@
 #![allow(non_camel_case_types)]
 
 use crate::pdfium_loader::{PdfiumLibrary, PdfiumLoadError};
+use crate::{filter_overlay_objects, normalize_pdfium_page, normalize_reconstructed_page};
 use std::collections::HashMap;
-use std::ffi::c_char;
+use std::ffi::{c_char, c_ulong};
 use std::sync::{Mutex, OnceLock};
-use unicode_general_category::{get_general_category, GeneralCategory};
 
 type FPDF_DOCUMENT = *mut core::ffi::c_void;
 type FPDF_PAGE = *mut core::ffi::c_void;
@@ -42,7 +42,8 @@ type FPDFPageObj_GetType = pdfium_fn!(fn(FPDF_PAGEOBJECT) -> i32);
 type FPDFPageObj_GetBounds =
     pdfium_fn!(fn(FPDF_PAGEOBJECT, *mut f32, *mut f32, *mut f32, *mut f32) -> i32);
 
-type FPDFTextObj_GetText = pdfium_fn!(fn(FPDF_PAGEOBJECT, FPDF_TEXTPAGE, *mut u16, usize) -> usize);
+type FPDFTextObj_GetText =
+    pdfium_fn!(fn(FPDF_PAGEOBJECT, FPDF_TEXTPAGE, *mut u16, c_ulong) -> c_ulong);
 
 #[derive(Debug, thiserror::Error)]
 pub enum PdfiumExtractError {
@@ -221,52 +222,14 @@ fn resolved_fns(lib: &PdfiumLibrary) -> Result<PdfiumFns, PdfiumLoadError> {
     Ok(fns)
 }
 
-/// Compress multiple '\n' to max 2 (matches Python `_compress_newlines`). :contentReference[oaicite:6]{index=6}
-fn compress_newlines(s: &str) -> String {
-    let mut out = String::with_capacity(s.len());
-    let mut seen = 0usize;
-    for ch in s.chars() {
-        if ch == '\n' {
-            seen += 1;
-            if seen <= 2 {
-                out.push('\n');
-            }
-        } else {
-            seen = 0;
-            out.push(ch);
-        }
-    }
-    out
-}
-
-/// Mirrors `_decode_pdfium_buffer()` behavior. :contentReference[oaicite:7]{index=7}
 fn decode_pdfium_u16(buf: &[u16], extracted: i32) -> String {
-    if extracted <= 0 {
-        return String::new();
-    }
-
-    let mut len = extracted as usize;
-
-    // strip trailing NUL if present
-    if len > 0 && buf.get(len - 1) == Some(&0u16) {
-        len -= 1;
-    }
-
-    // empty page => "\n" (blank paragraph marker)
-    if len == 0 {
-        return "\n".to_string();
-    }
-
-    let mut text = String::from_utf16_lossy(&buf[..len]);
-
-    // normalize CRLF/CR to LF
-    text = text.replace("\r\n", "\n").replace('\r', "\n");
-
-    // compress 3+ newlines down to 2
-    compress_newlines(&text)
+    let text = usize::try_from(extracted)
+        .ok()
+        .and_then(|len| buf.get(..len))
+        .unwrap_or_default();
+    let text = text.strip_suffix(&[0]).unwrap_or(text);
+    normalize_pdfium_page(&String::from_utf16_lossy(text))
 }
-
-// Text Object Start
 
 fn get_text_from_text_object(
     fns: &PdfiumFns,
@@ -279,7 +242,7 @@ fn get_text_from_text_object(
         return String::new();
     }
 
-    let u16_count = required_bytes.div_ceil(2);
+    let u16_count = (required_bytes as usize).div_ceil(2);
 
     if u16_count <= 1 || u16_count > 10_000_000 {
         return String::new();
@@ -290,11 +253,11 @@ fn get_text_from_text_object(
     let written_bytes =
         (fns.text_obj_get_text)(text_obj, text_page, buf.as_mut_ptr(), required_bytes);
 
-    if written_bytes == 0 {
+    if written_bytes == 0 || written_bytes > required_bytes {
         return String::new();
     }
 
-    let mut len = written_bytes / 2;
+    let mut len = written_bytes as usize / 2;
 
     if len == 0 {
         return String::new();
@@ -311,184 +274,32 @@ fn get_text_from_text_object(
     String::from_utf16_lossy(&buf[..len])
 }
 
-fn bucket_y(y_mid: f32) -> i32 {
-    const Y_BAND_STEP: f32 = 5.0;
-    (y_mid / Y_BAND_STEP).floor() as i32
-}
-
-fn normalize_whitespace(s: &str) -> String {
-    let mut out = String::with_capacity(s.len());
-    let mut last_was_ws = false;
-
-    for ch in s.chars() {
-        if ch.is_whitespace() {
-            if !last_was_ws {
-                out.push(' ');
-                last_was_ws = true;
-            }
-        } else {
-            out.push(ch);
-            last_was_ws = false;
-        }
-    }
-
-    out.trim().to_string()
-}
-
-fn is_untrusted_overlay(norm: &str, repeat_count: usize) -> bool {
-    if is_punctuation_or_symbol_only(norm) {
-        return false;
-    }
-    repeat_count > 4 && norm.chars().count() >= 3 && norm.chars().count() <= 200
-}
-
-struct TextObjItem {
-    raw: String,
-    norm: String,
-    y_bucket: i32,
-}
-
 fn extract_page_text_ignore_untrusted(
     fns: &PdfiumFns,
     page: FPDF_PAGE,
     text_page: FPDF_TEXTPAGE,
 ) -> String {
     const FPDF_PAGEOBJ_TEXT: i32 = 1;
-
-    let obj_count = (fns.page_count_objects)(page);
-
-    if obj_count <= 0 {
-        return String::new();
-    }
-
-    let mut items = Vec::with_capacity((obj_count as usize).min(2048));
-
-    for i in 0..obj_count {
+    filter_overlay_objects((0..(fns.page_count_objects)(page)).filter_map(|i| {
         let obj = (fns.page_get_object)(page, i);
-
-        if obj.is_null() {
-            continue;
-        }
-
-        if (fns.page_obj_get_type)(obj) != FPDF_PAGEOBJ_TEXT {
-            continue;
+        if obj.is_null() || (fns.page_obj_get_type)(obj) != FPDF_PAGEOBJ_TEXT {
+            return None;
         }
 
         let raw = get_text_from_text_object(fns, obj, text_page);
-
         if raw.trim().is_empty() {
-            continue;
+            return None;
         }
 
-        let mut left = 0.0f32;
-        let mut bottom = 0.0f32;
-        let mut right = 0.0f32;
-        let mut top = 0.0f32;
-
-        let y_bucket =
+        let (mut left, mut bottom, mut right, mut top) = (0.0, 0.0, 0.0, 0.0);
+        let midpoint =
             if (fns.page_obj_get_bounds)(obj, &mut left, &mut bottom, &mut right, &mut top) != 0 {
-                let y_mid = (bottom + top) * 0.5;
-                bucket_y(y_mid)
+                (bottom + top) * 0.5
             } else {
-                0
+                0.0
             };
-
-        let norm = normalize_whitespace(&raw);
-
-        if norm.is_empty() {
-            continue;
-        }
-
-        items.push(TextObjItem {
-            raw,
-            norm,
-            y_bucket,
-        });
-    }
-
-    if items.is_empty() {
-        return String::new();
-    }
-
-    let mut freq: HashMap<(String, i32), usize> = HashMap::with_capacity(items.len());
-
-    for item in &items {
-        *freq.entry((item.norm.clone(), item.y_bucket)).or_insert(0) += 1;
-    }
-
-    const LINE_BUCKET_GAP: i32 = 3;
-
-    let mut out = String::new();
-    let mut last_bucket: Option<i32> = None;
-
-    for item in items {
-        let repeats = freq
-            .get(&(item.norm.clone(), item.y_bucket))
-            .copied()
-            .unwrap_or(0);
-
-        if is_untrusted_overlay(&item.norm, repeats) {
-            continue;
-        }
-
-        if let Some(last) = last_bucket {
-            if (item.y_bucket - last).abs() >= LINE_BUCKET_GAP {
-                out.push('\n');
-            }
-        }
-
-        out.push_str(&item.raw);
-        last_bucket = Some(item.y_bucket);
-    }
-
-    out
-}
-
-fn is_punctuation_or_symbol_only(s: &str) -> bool {
-    let mut saw_char = false;
-
-    for ch in s.chars() {
-        if ch.is_whitespace() {
-            continue;
-        }
-
-        saw_char = true;
-
-        if !matches!(
-            get_general_category(ch),
-            GeneralCategory::ConnectorPunctuation
-                | GeneralCategory::DashPunctuation
-                | GeneralCategory::OpenPunctuation
-                | GeneralCategory::ClosePunctuation
-                | GeneralCategory::InitialPunctuation
-                | GeneralCategory::FinalPunctuation
-                | GeneralCategory::OtherPunctuation
-                | GeneralCategory::MathSymbol
-                | GeneralCategory::CurrencySymbol
-                | GeneralCategory::ModifierSymbol
-                | GeneralCategory::OtherSymbol
-        ) {
-            return false;
-        }
-    }
-
-    saw_char
-}
-
-// text Object End
-
-/// Matches `_normalize_page_text()` behavior. :contentReference[oaicite:8]{index=8}
-fn normalize_page_text(s: String) -> String {
-    if s.trim().is_empty() {
-        return "\n".to_string();
-    }
-
-    let trimmed = s.trim_end();
-    let mut out = String::with_capacity(trimmed.len() + 2);
-    out.push_str(trimmed);
-    out.push('\n');
-    out.push('\n');
-    out
+        Some((raw, midpoint))
+    }))
 }
 
 static PDFIUM_INIT_ONCE: OnceLock<()> = OnceLock::new();
@@ -563,8 +374,8 @@ where
             continue;
         }
 
-        let raw = if ignore_untrusted_pdf_text {
-            extract_page_text_ignore_untrusted(&fns, page, text_page)
+        let out = if ignore_untrusted_pdf_text {
+            normalize_reconstructed_page(&extract_page_text_ignore_untrusted(&fns, page, text_page))
         } else {
             let count = (fns.text_count_chars)(text_page);
 
@@ -574,14 +385,12 @@ where
 
                 decode_pdfium_u16(&buf, extracted)
             } else {
-                String::new()
+                "\n".to_owned()
             }
         };
 
         (fns.text_close_page)(text_page);
         (fns.close_page)(page);
-
-        let out = normalize_page_text(raw);
 
         if add_page_header {
             // ✅ match C# format exactly
@@ -618,67 +427,16 @@ pub fn extract_pdf_text_pdfium(
 
 #[cfg(test)]
 mod tests {
-    use super::{is_punctuation_or_symbol_only, is_untrusted_overlay, normalize_page_text};
+    use super::decode_pdfium_u16;
 
     #[test]
-    fn normalize_page_text_preserves_leading_indentation() {
-        let input = "\u{3000}\u{3000}Indented first line\nSecond line\n".to_string();
-        let out = normalize_page_text(input);
-        assert_eq!(out, "\u{3000}\u{3000}Indented first line\nSecond line\n\n");
-    }
-
-    #[test]
-    fn normalize_page_text_keeps_blank_page_marker() {
-        let out = normalize_page_text("   \n\n\t".to_string());
-        assert_eq!(out, "\n");
-    }
-
-    #[test]
-    fn repeated_punctuation_is_not_untrusted_overlay() {
-        assert!(!is_untrusted_overlay("...", 4));
-        assert!(!is_untrusted_overlay("......", 6));
-        assert!(!is_untrusted_overlay("……", 10));
-        assert!(!is_untrusted_overlay("！！！", 10));
-        assert!(!is_untrusted_overlay("？？？", 10));
-    }
-
-    #[test]
-    fn repeated_punctuation_and_symbols_are_not_untrusted_overlay() {
-        // ASCII punctuation.
-        assert!(!is_untrusted_overlay("...", 4));
-        assert!(!is_untrusted_overlay("......", 6));
-        assert!(!is_untrusted_overlay("------", 10));
-
-        // CJK / Unicode punctuation.
-        assert!(!is_untrusted_overlay("……", 10));
-        assert!(!is_untrusted_overlay("！！！", 10));
-        assert!(!is_untrusted_overlay("？？？", 10));
-        assert!(!is_untrusted_overlay("。。。。。。", 10));
-
-        // Box drawing.
-        assert!(!is_untrusted_overlay("────────", 10));
-        assert!(!is_untrusted_overlay("════════", 10));
-        assert!(!is_untrusted_overlay("┼┼┼┼┼┼", 10));
-
-        // Other symbols.
-        assert!(!is_untrusted_overlay("★★★★★★", 10));
-        assert!(!is_untrusted_overlay("■■■■■■", 10));
-        assert!(!is_untrusted_overlay("→→→→→→", 10));
-
-        // Actual repeated text must still be rejected.
-        assert!(is_untrusted_overlay("萌主推剧", 6));
-    }
-
-    #[test]
-    fn punctuation_or_symbol_only_requires_no_text() {
-        assert!(is_punctuation_or_symbol_only("......"));
-        assert!(is_punctuation_or_symbol_only("……！？"));
-        assert!(is_punctuation_or_symbol_only("─┼─┼─"));
-        assert!(is_punctuation_or_symbol_only("★ → ■"));
-
-        assert!(!is_punctuation_or_symbol_only(""));
-        assert!(!is_punctuation_or_symbol_only("   "));
-        assert!(!is_punctuation_or_symbol_only("萌主推剧"));
-        assert!(!is_punctuation_or_symbol_only("萌主......"));
+    fn decode_pdfium_buffer() {
+        let units = "　𠀀\r\n\r\r後　\0".encode_utf16().collect::<Vec<_>>();
+        assert_eq!(
+            decode_pdfium_u16(&units, units.len() as i32),
+            "　𠀀\n\n後\n\n"
+        );
+        assert_eq!(decode_pdfium_u16(&[0], 1), "\n");
+        assert_eq!(decode_pdfium_u16(&[0], 0), "\n");
     }
 }

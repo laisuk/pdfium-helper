@@ -1,16 +1,17 @@
-import {PdfiumBridge} from '../../js/pdfium_bridge.js';
+import {createPdfiumLoader} from '../../js/pdfium_bridge.js';
+import {loadClassicPdfium} from '../../js/load_classic_pdfium.js';
+
+const load = createPdfiumLoader({
+    loadPdfium: () => loadClassicPdfium(new URL('./vendor/lib/pdfium.js', import.meta.url)),
+    loadRust: async () => {
+        const rust = await import('./pkg/pdfium_helper_wasm.js');
+        await rust.default();
+        return rust;
+    }
+});
 
 const $ = id => document.getElementById(id);
-let bridge, rust, controller, filename = 'extracted.txt';
-try {
-    rust = await import('./pkg/pdfium_helper_wasm.js');
-    await rust.default();
-    bridge = new PdfiumBridge(await window.pdfiumReady, rust.normalize_page);
-    $('status').textContent = 'Ready';
-    $('extract').disabled = false;
-} catch (e) {
-    $('status').textContent = String(e);
-}
+let controller, filename = 'extracted.txt';
 $('extract').onclick = async () => {
     const file = $('file').files[0];
     if (!file) {
@@ -18,26 +19,33 @@ $('extract').onclick = async () => {
         return;
     }
     const headers = $('headers').checked, reflow = $('reflow').checked, compact = $('compact').checked;
+    const headingPattern = $('heading-pattern').value;
+    const ignoreUntrustedPdfText = $('ignore-untrusted').checked;
     controller = new AbortController();
     $('extract').disabled = $('save').disabled = true;
     $('cancel').disabled = false;
     $('output').value = '';
     $('progress').value = 0;
+    $('status').textContent = 'Preparing extraction…';
     try {
+        const {bridge, rust} = await load();
+        controller.signal.throwIfAborted();
         const raw = await bridge.extract(new Uint8Array(await file.arrayBuffer()), {
-            pageHeaders: headers, signal: controller.signal,
+            pageHeaders: headers, ignoreUntrustedPdfText, signal: controller.signal,
             onPage: (page, total) => {
                 $('progress').max = total;
                 $('progress').value = page;
                 $('status').textContent = `Page ${page}/${total}`;
             }
         });
-        $('output').value = reflow ? rust.reflow(raw, headers, compact) : raw;
+        $('output').value = reflow
+            ? rust.reflow_with_heading_regex(raw, headers, compact, headingPattern)
+            : raw;
         filename = file.name.replace(/\.pdf$/i, '') + '.txt';
         $('save').disabled = false;
         $('status').textContent = 'Complete';
     } catch (e) {
-        $('status').textContent = String(e);
+        $('status').textContent = controller.signal.aborted ? 'Cancelled' : String(e);
     } finally {
         $('extract').disabled = false;
         $('cancel').disabled = true;

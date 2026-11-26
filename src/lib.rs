@@ -24,6 +24,8 @@
 //! `cargo doc -p pdfium-helper --no-deps --features pdfium-embed`.
 
 mod cjk_text;
+mod overlay_filter;
+mod page_normalization;
 #[cfg(not(target_arch = "wasm32"))]
 mod pdfium_loader;
 #[cfg(not(target_arch = "wasm32"))]
@@ -33,9 +35,11 @@ mod reflow_helper;
 mod utils;
 
 #[allow(clippy::upper_case_acronyms)]
-#[cfg(feature = "pdfium-embed")]
+#[cfg(all(feature = "pdfium-embed", not(target_arch = "wasm32")))]
 mod zstd;
 
+pub use overlay_filter::filter_overlay_objects;
+pub use page_normalization::{normalize_pdfium_page, normalize_reconstructed_page};
 #[cfg(not(target_arch = "wasm32"))]
 pub use pdfium_loader::{detect_platform_folder, PdfiumLibrary, PdfiumLoadError};
 #[cfg(not(target_arch = "wasm32"))]
@@ -44,6 +48,7 @@ pub use pdfium_text::{
 };
 pub use reflow_helper::reflow_cjk_paragraphs;
 pub use reflow_helper::reflow_cjk_paragraphs_with_heading_regex;
+pub use reflow_helper::reflow_with_heading_pattern;
 pub use utils::*;
 
 // #[cfg(test)]

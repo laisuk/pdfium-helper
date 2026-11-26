@@ -21,6 +21,14 @@ pub fn reflow_with_heading_regex(
         .map_err(|err| JsError::new(&format!("Invalid heading regex: {err}")))
 }
 
+/// Check whether the pattern is accepted by the reflow engine.
+#[wasm_bindgen]
+pub fn validate_heading_regex(pattern: &str) -> Result<(), JsError> {
+    pdfium_helper::compile_heading_pattern(pattern)
+        .map(|_| ())
+        .map_err(|err| JsError::new(&format!("Invalid heading regex: {err}")))
+}
+
 #[wasm_bindgen]
 pub fn filter_untrusted_overlay(
     text: &[u16],

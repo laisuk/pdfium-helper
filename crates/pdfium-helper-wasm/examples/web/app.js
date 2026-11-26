@@ -1,16 +1,17 @@
 import {createPdfiumLoader} from '../../js/pdfium_bridge.js';
 import {loadClassicPdfium} from '../../js/load_classic_pdfium.js';
 
+import {attachHeadingValidation, createRustLoader} from '../../js/heading_validation.js';
+
+const loadRust = createRustLoader(() => import('./pkg/pdfium_helper_wasm.js'));
+
 const load = createPdfiumLoader({
     loadPdfium: () => loadClassicPdfium(new URL('./vendor/lib/pdfium.js', import.meta.url)),
-    loadRust: async () => {
-        const rust = await import('./pkg/pdfium_helper_wasm.js');
-        await rust.default();
-        return rust;
-    }
+    loadRust
 });
 
 const $ = id => document.getElementById(id);
+const validation = attachHeadingValidation($('heading-pattern'), $('reflow'), $('heading-feedback'), loadRust);
 let controller, filename = 'extracted.txt';
 $('extract').onclick = async () => {
     const file = $('file').files[0];
@@ -19,15 +20,16 @@ $('extract').onclick = async () => {
         return;
     }
     const headers = $('headers').checked, reflow = $('reflow').checked, compact = $('compact').checked;
-    const headingPattern = $('heading-pattern').value;
+    const headingPattern = validation.pattern();
     const ignoreUntrustedPdfText = $('ignore-untrusted').checked;
     controller = new AbortController();
     $('extract').disabled = $('save').disabled = true;
     $('cancel').disabled = false;
-    $('output').value = '';
     $('progress').value = 0;
     $('status').textContent = 'Preparing extraction…';
     try {
+        await validation.validate(headingPattern);
+        controller.signal.throwIfAborted();
         const {bridge, rust} = await load();
         controller.signal.throwIfAborted();
         const raw = await bridge.extract(new Uint8Array(await file.arrayBuffer()), {

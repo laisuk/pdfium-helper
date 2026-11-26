@@ -137,6 +137,22 @@ test('real WASM extraction, reflow, cancellation, and concurrent use', async () 
     assert.equal(rust.normalize_page('　𠀀\r\n\n\r後　'), '　𠀀\n\n後\n\n');
 });
 
+test('heading validation uses the same Rust syntax and errors as reflow', async () => {
+    const rust = await loadRust();
+    for (const pattern of ['', '　 ', '\u0085', '^\\p{Han}+', '(?i)^chapter']) {
+        assert.equal(rust.validate_heading_regex(pattern), undefined);
+        assert.doesNotThrow(() => rust.reflow_with_heading_regex('一章', false, false, pattern));
+    }
+    for (const pattern of ['[', '(?=chapter)', '(.)\\1']) {
+        let reflowError;
+        assert.throws(() => rust.reflow_with_heading_regex('一章', false, false, pattern), error => {
+            reflowError = error.message;
+            return /regex parse error/.test(reflowError);
+        });
+        assert.throws(() => rust.validate_heading_regex(pattern), {message: reflowError});
+    }
+});
+
 if (process.env.PDFIUM_NATIVE_PARITY_DIR) {
     test('fixture extraction matches native output byte for byte', async () => {
         const [module, rust] = await Promise.all([loadPdfium(), loadRust()]);

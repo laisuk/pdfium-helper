@@ -46,6 +46,8 @@ pub use pdfium_loader::{detect_platform_folder, PdfiumLibrary, PdfiumLoadError};
 pub use pdfium_text::{
     extract_pdf_pages_with_callback_pdfium, extract_pdf_text_pdfium, PdfiumExtractError,
 };
+#[doc(hidden)]
+pub use reflow_helper::compile_heading_pattern;
 pub use reflow_helper::reflow_cjk_paragraphs;
 pub use reflow_helper::reflow_cjk_paragraphs_with_heading_regex;
 pub use reflow_helper::reflow_with_heading_pattern;

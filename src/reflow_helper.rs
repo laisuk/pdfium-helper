@@ -67,15 +67,21 @@ pub fn reflow_with_heading_pattern(
     compact: bool,
     pattern: &str,
 ) -> Result<String, regex::Error> {
-    let heading = (!pattern.trim().is_empty())
-        .then(|| Regex::new(pattern))
-        .transpose()?;
+    let heading = compile_heading_pattern(pattern)?;
     Ok(reflow_cjk_paragraphs_with_heading_regex(
         text,
         page_headers,
         compact,
         heading.as_ref(),
     ))
+}
+
+/// Compile an optional heading pattern with the same syntax used by reflow.
+#[doc(hidden)]
+pub fn compile_heading_pattern(pattern: &str) -> Result<Option<Regex>, regex::Error> {
+    (!pattern.trim().is_empty())
+        .then(|| Regex::new(pattern))
+        .transpose()
 }
 
 /// Advanced paragraph reflow with optional custom heading detection.

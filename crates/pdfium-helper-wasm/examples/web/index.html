@@ -21,6 +21,20 @@ fieldset {
     margin: 1rem 0
 }
 
+.pdf-heading-feedback {
+    flex-basis: 100%;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.pdf-heading-feedback[data-state="valid"] {
+    color: light-dark(#146c43, #75d5a3)
+}
+
+.pdf-heading-feedback[data-state="invalid"] {
+    color: light-dark(#b02a37, #ff929c)
+}
+
 textarea {
     box-sizing: border-box;
     width: 100%;
@@ -44,7 +58,10 @@ progress {
     <label><input id="ignore-untrusted" type="checkbox"> Ignore untrusted PDF text</label>
     <label><input id="reflow" type="checkbox" checked> CJK reflow</label>
     <label><input id="compact" type="checkbox"> Compact paragraph spacing</label>
-    <label>Custom heading regex <input id="heading-pattern" type="text" spellcheck="false"></label>
+    <label>Custom heading regex
+        <input id="heading-pattern" type="text" spellcheck="false" aria-describedby="heading-feedback">
+    </label>
+    <span id="heading-feedback" class="pdf-heading-feedback" role="status" hidden></span>
 </fieldset>
 <button id="extract">Extract</button>
 <button id="cancel" disabled>Cancel</button>

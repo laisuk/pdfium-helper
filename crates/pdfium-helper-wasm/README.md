@@ -23,6 +23,7 @@ or another static host, preserve this layout under the chosen URL prefix.
 js/
   pdfium_bridge.js
   load_classic_pdfium.js
+  heading_validation.js
 examples/web/
   index.html
   app.js
@@ -113,6 +114,10 @@ continue across page boundaries when page headers are disabled.
   recognizes headings matched by a Rust regex. A whitespace-only or empty
   pattern uses the built-in heuristics. An invalid pattern throws a JavaScript
   `Error` containing the regex diagnostic.
+- `validate_heading_regex(pattern)` accepts blank patterns and checks nonblank
+  patterns with the same Rust compiler as reflow. It returns normally on success
+  and throws a JavaScript `Error` with the original regex diagnostic on failure.
+  It requires only the Rust WASM runtime.
 - `filter_untrusted_overlay(text, ends, midpoints)` returns the formatted
   filtered page. `text` is a `Uint16Array` of concatenated object text without
   PDFium terminators. `ends` is a `Uint32Array` of cumulative end offsets in
@@ -146,7 +151,7 @@ After building the WASM package, run the bridge tests with Node.js 22 or later
 from the crate directory.
 
 ```sh
-node --test tests/bridge.test.mjs
+node --test tests/bridge.test.mjs tests/heading_validation.test.mjs
 ```
 
 Set `PDFIUM_NATIVE_PARITY_DIR` to a directory containing native extraction output

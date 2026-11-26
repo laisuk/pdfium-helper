@@ -1,6 +1,7 @@
 //! Vendored pure Rust Zstandard decoder for embedded Pdfium native libraries.
 //!
 //! Derived from ruzstd 0.9.0 (MIT), by Moritz Borcherding and contributors.
+//! Includes selected v0.9.1 and subsequent upstream decoder fixes.
 //! Encoder, streaming wrapper, dictionary builder, fuzz/test helpers, and no_std
 //! compatibility layers have intentionally been omitted.
 //!
@@ -80,7 +81,7 @@ mod tests {
             Some(decoded.len() as u64),
             "embedded Zstd FCS should match the actual decompressed size"
         );
-    }    
+    }
 }
 
 #[cfg(test)]

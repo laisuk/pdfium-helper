@@ -6,6 +6,20 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ---
 
+## \[0.1.8] - Unreleased
+
+### Changed
+
+- Ported the `OpenCC` decoder refactor for embedded Pdfium, including selected `ruzstd` v0.9.1 changes and subsequent
+  upstream fixes. Raised the history-window limit from 100 MiB to 128 MiB and made history allocation lazy.
+
+### Fixed
+
+- Enforced Zstandard block size limits, checked repeat-offset arithmetic, and rejected reserved sequence compression
+  mode bits. Frames with missing or inaccurate content sizes remain supported within the decoder's format limits.
+
+---
+
 ## 0.1.7 - 2026-11-18
 
 ### Changed

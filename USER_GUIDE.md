@@ -46,9 +46,10 @@ pdfium-helper = { path = "../pdfium-helper", features = ["pdfium-embed"] }
 ```
 
 Embedded mode includes a precompressed Pdfium binary and decompresses it on demand with a vendored pure Rust
-Zstandard decoder adapted from `ruzstd` 0.9.0. No native Zstandard library or C compiler is needed for this decoding;
-Pdfium itself is still a native library, extracted to the cache before loading. Default features are empty, so the
-decoder is omitted in dynamic mode.
+Zstandard decoder based on `ruzstd` 0.9.0 with selected v0.9.1 and later upstream fixes. The decoder supports history
+windows up to 128 MiB with lazy allocation. Decoding requires no native Zstandard library or C compiler. Pdfium
+itself is a native library that is extracted to the cache before loading. Default features are empty, so the decoder
+is omitted in dynamic mode.
 
 Cargo builds use the committed `.zst` files. Only maintainers regenerating them with `compress-pdfium.ps1` need
 `zstd.exe`. See the [decoder notes](src/zstd/README.md) for format support and limits.

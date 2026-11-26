@@ -72,33 +72,34 @@ fn dictionary_ids_and_window_limit() {
         Err(FrameDecoderError::DictNotProvided { dict_id: 7 })
     ));
 
-    let large_window = [0x28, 0xb5, 0x2f, 0xfd, 0, 17 << 3];
+    let max_window = [0x28, 0xb5, 0x2f, 0xfd, 0, 17 << 3, 9, 0, 0, b'x'];
+    assert_eq!(decompress(&max_window).unwrap(), b"x");
+
+    let large_window = [0x28, 0xb5, 0x2f, 0xfd, 0, (17 << 3) | 1];
     assert!(matches!(
         decompress(&large_window),
-        Err(FrameDecoderError::WindowSizeTooBig { .. })
+        Err(FrameDecoderError::WindowSizeTooBig {
+            requested: 150_994_944,
+            max: 134_217_728,
+        })
     ));
 }
 
-#[cfg(feature = "dictionary-build")]
 #[test]
-fn unknown_size_across_collection_and_history_boundaries() {
-    use std::io::Write;
+fn unknown_size_across_collection_boundaries() {
+    const BLOCK_SIZE: usize = 128 * 1024;
+    const LAST_BLOCK: u8 = 9;
+    // No declared content size and an explicit 128 KiB window.
+    let mut frame = vec![0x28, 0xb5, 0x2f, 0xfd, 0, 7 << 3];
+    let mut expected = Vec::new();
+    for value in 0..=LAST_BLOCK {
+        let block = ((BLOCK_SIZE as u32) << 3) | u32::from(value == LAST_BLOCK);
+        frame.extend_from_slice(&block.to_le_bytes()[..3]);
+        frame.resize(frame.len() + BLOCK_SIZE, value);
+        expected.resize(expected.len() + BLOCK_SIZE, value);
+    }
 
-    let input: Vec<u8> = (0..3 * 1024 * 1024)
-        .map(|i| ((i * 31 + i / 97) % 251) as u8)
-        .collect();
-
-    let mut encoder = ::zstd::Encoder::new(Vec::new(), 3).unwrap();
-    encoder.window_log(17).unwrap();
-    encoder.include_checksum(true).unwrap();
-    encoder.write_all(&input).unwrap();
-    let compressed = encoder.finish().unwrap();
-
-    let (header, _) =
-        super::decoding::frame::read_frame_header(compressed.as_slice()).unwrap();
-
-    assert_eq!(header.frame_content_size(), 0);
-    assert_eq!(decompress(&compressed).unwrap(), input);
+    assert_eq!(decompress(&frame).unwrap(), expected);
 }
 
 #[test]

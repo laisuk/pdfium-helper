@@ -7,7 +7,7 @@
 **pdfium-helper** is an internal infrastructure crate for **PDFium** loading, **PDF text extraction**, and **CJK-aware
 paragraph reflow** within this repository's toolchain.
 
-It is designed primarily to support **OpenCC tooling** (such as the `opencc-rs` CLI and related bindings), with
+It is designed primarily to support **`OpenCC tooling`** (such as the `opencc-rs` CLI and related bindings), with
 packaging and build assumptions that are specific to this repository and its internal workflows.
 
 This repository is public for transparency and auditability.
@@ -169,8 +169,8 @@ When this feature is enabled:
 
 * A single platform-specific PDFium native library is embedded into the binary
 * A precompressed `.zst` artifact is included at build time
-* Decompression uses the vendored pure Rust decoder adapted from `ruzstd` 0.9.0, without a native Zstandard library or
-  a C compiler for Zstandard decoding
+* Decompression uses a vendored pure Rust decoder based on `ruzstd` 0.9.0 with selected v0.9.1 and later upstream fixes.
+  Decoding requires no native Zstandard library or C compiler.
 * On first actual use, the library is decompressed and written to a cache directory
 * Subsequent runs try to load the cached extracted library first and only decompress again if the cache is missing or no
   longer loadable
@@ -178,9 +178,9 @@ When this feature is enabled:
 ### Enabling embedded mode
 
 The decoder is internal and compiled only with `pdfium-embed`; Pdfium itself remains a native library.
-It supports frames with or without a declared content size, with a 100 MiB history-window limit. It decodes one frame,
-ignores trailing input, consumes checksums without validating them, and does not support Zstandard decoding
-dictionaries.
+It supports frames with or without a declared content size and allocates history lazily up to a window limit of 128 MiB.
+It decodes one frame, ignores trailing input, consumes checksums without validating them, and does not support
+Zstandard decoding dictionaries.
 See [decoder notes](src/zstd/README.md) and [attribution](src/zstd/NOTICE.md).
 
 Maintainers regenerate compressed binaries with `compress-pdfium.ps1`, which requires `zstd.exe` in `PATH`.
@@ -361,7 +361,7 @@ Downstream tools are responsible for encoding conversion, dictionary-based trans
 ## Configured text conversion in the CLI tools
 
 Both tools build their engine (including custom dictionaries) and one configured text converter per conversion command.
-Their `src/text_converter.rs` modules apply normalization, OpenCC conversion, and optional DeTofu in that order.
+Their `src/text_converter.rs` modules apply normalization, `OpenCC` conversion, and optional DeTofu in that order.
 The same converter handles plain text, Office/EPUB content, automatically generated filenames with `-F`, and extracted
 PDF text.
 PDF reflow happens before the configured converter runs. `pdf --extract` bypasses engine construction and needs no

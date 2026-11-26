@@ -9,13 +9,15 @@
 //! Default features are empty. Enable `pdfium-embed` to embed a precompressed,
 //! platform-specific Pdfium library and extract it to a versioned cache file
 //! when needed. Decompression uses a vendored pure Rust decoder adapted from
-//! ruzstd 0.9.0; it requires no native Zstandard library or C compiler for
-//! Zstandard decoding. Pdfium itself remains a dynamically loaded native library.
+//! ruzstd 0.9.0 with selected v0.9.1 and subsequent upstream decoder fixes.
+//! Decoding requires no native Zstandard library or C compiler. Pdfium itself
+//! remains a dynamically loaded native library.
 //!
 //! The decoder is internal and compiled only with `pdfium-embed`. It decodes
 //! one Zstandard frame, supports frames with or without a declared content size,
-//! and limits the history window to 100 MiB. Frame checksums are consumed but
-//! not validated, and Zstandard decoding dictionaries are unsupported.
+//! and supports history windows up to 128 MiB with lazy allocation. The decoder
+//! consumes frame checksums without validating them. Zstandard decoding
+//! dictionaries are unsupported.
 //!
 //! This crate is intended for internal Git-based use (`publish = false`).
 //! Generate API documentation locally with

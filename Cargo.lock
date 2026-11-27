@@ -632,6 +632,7 @@ dependencies = [
 name = "pdfium-helper-wasm"
 version = "0.1.0"
 dependencies = [
+ "opencc-office-converter",
  "pdfium-helper",
  "wasm-bindgen",
 ]

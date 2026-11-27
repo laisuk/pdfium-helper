@@ -1,3 +1,9 @@
+use std::io::Cursor;
+
+use opencc_office_converter::{
+    extract_docx_all_text_from_reader, extract_epub_all_text_from_reader,
+    extract_odt_all_text_from_reader, EpubExtractOptions,
+};
 use wasm_bindgen::prelude::*;
 
 #[wasm_bindgen]
@@ -59,6 +65,27 @@ fn overlay_objects<'a>(
         start = end;
         (raw, midpoint)
     }))
+}
+
+/// Extract plain text from EPUB document bytes.
+#[wasm_bindgen]
+pub fn extract_epub(bytes: &[u8]) -> Result<String, JsError> {
+    extract_epub_all_text_from_reader(Cursor::new(bytes), EpubExtractOptions::default())
+        .map_err(|err| JsError::new(&format!("EPUB extraction failed: {err}")))
+}
+
+/// Extract plain text from DOCX document bytes.
+#[wasm_bindgen]
+pub fn extract_docx(bytes: &[u8]) -> Result<String, JsError> {
+    extract_docx_all_text_from_reader(Cursor::new(bytes), false, true)
+        .map_err(|err| JsError::new(&format!("DOCX extraction failed: {err}")))
+}
+
+/// Extract plain text from ODT document bytes.
+#[wasm_bindgen]
+pub fn extract_odt(bytes: &[u8]) -> Result<String, JsError> {
+    extract_odt_all_text_from_reader(Cursor::new(bytes))
+        .map_err(|err| JsError::new(&format!("ODT extraction failed: {err}")))
 }
 
 #[cfg(test)]

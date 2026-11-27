@@ -14,3 +14,4 @@ crate-type = ["cdylib", "rlib"]
 [dependencies]
 wasm-bindgen = "=0.2.117"
 pdfium-helper = { path = "../.." }
+opencc-office-converter = { path = "../opencc-office-converter", default-features = false, features = ["extractor"] }

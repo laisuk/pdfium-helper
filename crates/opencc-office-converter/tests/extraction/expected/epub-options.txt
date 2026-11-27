@@ -1,0 +1,41 @@
+=== OPS/0.xhtml ===
+Title
+
+漢 字 𠀀 &  ≂̸ 𠀀
+next
+
+break
+
+after
+
+=== OPS/1.xhtml ===
+ab
+
+=== OPS/2.xhtml ===
+rollback first
+
+legacy ©
+
+last
+end
+
+=== OPS/3.xhtml ===
+outside
+
+cell
+
+=== OPS/4.xhtml ===
+beforeraw & <p>after
+
+=== OPS/5.xhtml ===
+invalid �
+
+=== OPS/6.xhtml ===
+numeric € and �
+
+=== OPS/7.xhtml ===
+bare & ampersand and ¬it;
+
+=== OPS/nav.xhtml ===
+navigation
+

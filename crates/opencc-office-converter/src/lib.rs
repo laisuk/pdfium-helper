@@ -47,6 +47,25 @@
 //! ```
 mod zip;
 
+#[cfg(feature = "extractor")]
+mod epub_helper;
+#[cfg(feature = "extractor")]
+mod extraction_xml;
+#[cfg(feature = "extractor")]
+mod open_doc_helper;
+#[cfg(feature = "extractor")]
+mod open_xml_helper;
+
+#[cfg(feature = "extractor")]
+pub use epub_helper::{
+    extract_epub_all_text, extract_epub_all_text_from_reader, EpubError,
+    ExtractOptions as EpubExtractOptions,
+};
+#[cfg(feature = "extractor")]
+pub use open_doc_helper::{extract_odt_all_text, extract_odt_all_text_from_reader, OdtError};
+#[cfg(feature = "extractor")]
+pub use open_xml_helper::{extract_docx_all_text, extract_docx_all_text_from_reader, OpenXmlError};
+
 use std::collections::HashMap;
 use std::fs::{self, File};
 use std::io::{self, BufReader, Cursor, Read, Seek, Write};

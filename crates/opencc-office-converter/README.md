@@ -22,6 +22,27 @@ and clean up the temporary file. Replacement is atomic on Unix, with no atomicit
 guarantee on Windows. Only target XML/XHTML is decoded; other assets are raw-copied.
 EPUB `mimetype` is emitted first and Stored. Conversion and font policies are unchanged.
 
+## Text extraction
+
+Enable the `extractor` feature to extract EPUB, DOCX, and ODT as plain text
+without configuring a text converter. Each format exposes an
+`extract_*_all_text` path API and an `extract_*_all_text_from_reader` API
+that accepts any `Read + Seek` source. Use `File` on native targets or
+`Cursor<&[u8]>` for in-memory input on native or WebAssembly targets.
+
+EPUB streams supported XHTML and uses the Kuchiki HTML5 parser for chapters
+that need HTML tree repair or other HTML-specific processing. WebAssembly
+consumers that link EPUB extraction can also pull in that parser and its
+HTML5 entity table. DOCX and ODT preserve the GUI baseline, which omits
+standalone XML entity-reference events from extracted text.
+
+Run `cargo +1.75.0 test -p opencc-office-converter --features extractor`
+for the GUI byte snapshots and large SHA-256 baselines. The archives are
+included in `tests/extraction/fixtures` and can be regenerated with
+`python crates/opencc-office-converter/tests/extraction/fixtures.py`.
+The byte snapshots were originally captured from the GUI at `e2041ae`
+with quick-xml 0.42.0. The port uses the optimized helpers at `e3cf579`.
+
 ## ZIP implementation and dependency tree
 
 ZIP handling is a private vendored adaptation of zip 3.0.0 from the local

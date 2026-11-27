@@ -1,10 +1,14 @@
 [package]
 name = "opencc-office-converter"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 rust-version = "1.75.0"
 publish = false
 readme = "README.md"
+
+[features]
+default = []
+extractor = ["dep:quick-xml", "dep:kuchiki", "dep:markup5ever", "dep:thiserror"]
 
 [dependencies]
 regex = "1.13"
@@ -13,3 +17,11 @@ crc32fast = "1.5"
 flate2 = { version = "=1.1.1", default-features = false, features = ["rust_backend"] }
 indexmap = "=2.7.1"
 memchr = "2.7"
+quick-xml = { version = "=0.39.4", optional = true }
+kuchiki = { version = "=0.8.1", optional = true }
+# Share the HTML5 entity table with Kuchiki's parser.
+markup5ever = { version = "=0.10.1", optional = true }
+thiserror = { version = "=2.0.20", optional = true }
+
+[dev-dependencies]
+sha2 = "=0.10.9"

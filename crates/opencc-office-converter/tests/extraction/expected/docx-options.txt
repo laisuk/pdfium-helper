@@ -1,0 +1,24 @@
+=== word/document.xml ===
+ 漢𠀀   raw	tab
+break
+1. First
+1.a) Nested
+• Symbol
+✓ Wingdings
+2. Styled
+A	B
+C
+=== word/footnotes.xml ===
+Footnote
+=== word/endnotes.xml ===
+Endnote
+=== word/comments.xml ===
+Comment
+=== word/header1.xml ===
+Header 1
+=== word/header2.xml ===
+Header 2
+=== word/footer1.xml ===
+Footer 1
+=== word/footer2.xml ===
+Footer 2

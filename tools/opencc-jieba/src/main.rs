@@ -8,8 +8,9 @@ use opencc_jieba_rs::{
 use opencc_utils::{
     convert_office_document, decode_input, encode_and_write_output, exit_on_error, extract_pdf,
     handle_pdf_with_converter, normalize_line_endings, normalize_with, open_input_file,
-    open_output, remove_utf8_bom, should_remove_bom, validate_distinct_input_output,
-    validate_encoding, validate_input_file, validate_output_path, NormalizationMode, PdfOptions,
+    open_output, read_convert_input, remove_utf8_bom, should_remove_bom,
+    validate_distinct_input_output, validate_encoding, validate_input_file, validate_output_path,
+    NormalizationMode, PdfOptions,
 };
 use std::io::{self, BufRead, BufReader, IsTerminal, Read};
 use std::path::PathBuf;
@@ -57,7 +58,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 .args(common_args())
                 .args(normalization_args())
                 .mut_arg("config", |a| a.required(true))
-                .args(enc_args()),
+                .arg(
+                    Arg::new("quiet")
+                        .short('q')
+                        .long("quiet")
+                        .action(clap::ArgAction::SetTrue)
+                        .help("Suppress input encoding detection messages"),
+                )
+                .args(enc_args(true)),
         )
         .subcommand(
             Command::new("office")
@@ -151,7 +159,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 )
                 .args(normalization_args())
                 .arg(user_dict_arg())
-                .args(enc_args()),
+                .args(enc_args(false)),
         )
         .subcommand(
             Command::new("pdf")
@@ -311,14 +319,20 @@ fn normalization_args() -> Vec<Arg> {
     ]
 }
 
-fn enc_args() -> Vec<Arg> {
-    vec![
-        Arg::new("in_enc")
-            .long("in-enc")
-            .value_name("encoding")
+fn enc_args(convert: bool) -> Vec<Arg> {
+    let input = Arg::new("in_enc")
+        .long("in-enc")
+        .value_name("encoding")
+        .global(true);
+    let input = if convert {
+        input.help("Input encoding (default: auto for files, UTF-8 for stdin)")
+    } else {
+        input
             .default_value("UTF-8")
-            .global(true)
-            .help("Encoding for input: UTF-8|GB2312|GBK|gb18030|BIG5"),
+            .help("Encoding for input: UTF-8|GB2312|GBK|gb18030|BIG5")
+    };
+    vec![
+        input,
         Arg::new("out_enc")
             .long("out-enc")
             .value_name("encoding")
@@ -332,11 +346,10 @@ fn handle_convert(matches: &ArgMatches) -> Result<(), Box<dyn std::error::Error>
     let input_file = matches.get_one::<String>("input");
     let output_file = matches.get_one::<String>("output");
     let config = matches.get_one::<String>("config").unwrap();
-    let in_enc = matches.get_one::<String>("in_enc").unwrap();
+    let in_enc = matches.get_one::<String>("in_enc").map(String::as_str);
     let out_enc = matches.get_one::<String>("out_enc").unwrap();
     let punctuation = matches.get_flag("punct");
 
-    validate_encoding(in_enc)?;
     validate_encoding(out_enc)?;
     if let Some(input) = input_file {
         validate_input_file(input)?;
@@ -350,24 +363,12 @@ fn handle_convert(matches: &ArgMatches) -> Result<(), Box<dyn std::error::Error>
 
     let opencc = build_opencc_jieba(matches)?;
 
-    let is_console = input_file.is_none();
-    let mut input: Box<dyn Read> = match input_file {
-        Some(file_name) => Box::new(open_input_file(file_name)?),
-        None => {
-            if io::stdin().is_terminal() {
-                eprintln!("{PROMPT_CONVERT}");
-            }
-            Box::new(BufReader::new(io::stdin().lock()))
-        }
-    };
-
-    let mut buffer = read_input(&mut *input, is_console)?;
-    if should_remove_bom(in_enc, out_enc) {
-        remove_utf8_bom(&mut buffer);
-    }
-
-    let input_str = decode_input(&buffer, in_enc)?;
-    // let opencc = OpenccJieba::new();
+    let input_str = read_convert_input(
+        input_file.map(String::as_str),
+        in_enc,
+        matches.get_flag("quiet"),
+        PROMPT_CONVERT,
+    )?;
     let converter = create_text_converter(
         &opencc,
         TextConverterOptions {

@@ -238,7 +238,9 @@ Additional `convert` options:
 Option Description
   ------------------------ -----------------------------------------------------
 `--keep-ids`             Preserve Unicode IDS expressions during conversion.
-`--in-enc <encoding>`    Input encoding; default is `UTF-8`.
+`--in-enc <encoding>`    Input encoding. Defaults to `auto` for files and `UTF-8` for stdin.
+
+`-q, --quiet`           Suppress input encoding detection messages.
 `--out-enc <encoding>`   Output encoding; default is `UTF-8`.
 
 When `-i` is omitted, `convert` reads stdin. When `-o` is omitted, it

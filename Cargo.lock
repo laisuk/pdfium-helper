@@ -519,8 +519,8 @@ checksum = "384b8ab6d37215f3c5301a95a4accb5d64aa607f1fcb26a11b5303878451b4fe"
 
 [[package]]
 name = "opencc-fmmseg"
-version = "0.13.2"
-source = "git+https://github.com/laisuk/opencc-fmmseg.git?branch=master#ebfb12cddc7a48149bd80605a3cbacd71b022568"
+version = "0.13.3"
+source = "git+https://github.com/laisuk/opencc-fmmseg.git?branch=master#71c2045548ca8e08b6382be87037083eaf5213bd"
 dependencies = [
  "rayon",
  "rayon-core",
@@ -544,7 +544,7 @@ dependencies = [
 [[package]]
 name = "opencc-jieba-rs"
 version = "0.9.1"
-source = "git+https://github.com/laisuk/opencc-jieba-rs.git?branch=master#35cdc6d4e81bd27e2bc185d25d4476b73d06acb4"
+source = "git+https://github.com/laisuk/opencc-jieba-rs.git?branch=master#0d37e95d02dfa2726f046f090df588e716242da8"
 dependencies = [
  "bytecount",
  "rayon",
@@ -584,7 +584,7 @@ dependencies = [
 
 [[package]]
 name = "opencc-utils"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "encoding_rs",
  "encoding_rs_io",
@@ -1026,9 +1026,9 @@ checksum = "33f4fe9184a62d842c9ef383018f3306d8ba224fd9d836f56d7288308847c256"
 
 [[package]]
 name = "smallvec"
-version = "1.16.5"
+version = "1.16.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "149309498a5f7334b12ddae0cad8aba81ce785fe91755068867e017cf98fee46"
+checksum = "3244542535d5de959d90ec55d1b5ff0fd2bb7b1310223907d5f11932847f7b59"
 
 [[package]]
 name = "stable_deref_trait"

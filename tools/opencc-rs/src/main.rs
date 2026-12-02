@@ -6,12 +6,10 @@ use opencc_fmmseg::{
     OpenCC, OpenccConfig,
 };
 use opencc_utils::{
-    convert_office_document, decode_input, encode_and_write_output, exit_on_error, extract_pdf,
-    handle_pdf_with_converter, open_input_file, open_output, remove_utf8_bom, should_remove_bom,
-    validate_distinct_input_output, validate_encoding, validate_input_file, validate_output_path,
-    NormalizationMode, PdfOptions,
+    convert_office_document, encode_and_write_output, exit_on_error, extract_pdf,
+    handle_pdf_with_converter, open_output, read_convert_input, validate_distinct_input_output,
+    validate_encoding, validate_input_file, validate_output_path, NormalizationMode, PdfOptions,
 };
-use std::io::{self, BufReader, IsTerminal, Read};
 use std::path::PathBuf;
 use std::sync::OnceLock;
 use text_converter::{create_text_converter, TextConverterOptions};
@@ -43,10 +41,17 @@ fn main() {
                         .action(clap::ArgAction::SetTrue),
                 )
                 .arg(
+                    Arg::new("quiet")
+                        .short('q')
+                        .long("quiet")
+                        .action(clap::ArgAction::SetTrue)
+                        .help("Suppress input encoding detection messages"),
+                )
+                .arg(
                     Arg::new("in_enc")
                         .long("in-enc")
-                        .default_value("UTF-8")
-                        .help("Encoding for input"),
+                        .value_name("encoding")
+                        .help("Input encoding (default: auto for files, UTF-8 for stdin)"),
                 )
 
                 .arg(
@@ -233,11 +238,10 @@ fn handle_convert(matches: &ArgMatches) -> Result<(), Box<dyn std::error::Error>
     let input_file = matches.get_one::<String>("input");
     let output_file = matches.get_one::<String>("output");
     let config = matches.get_one::<String>("config").unwrap();
-    let in_enc = matches.get_one::<String>("in_enc").unwrap();
+    let in_enc = matches.get_one::<String>("in_enc").map(String::as_str);
     let out_enc = matches.get_one::<String>("out_enc").unwrap();
     let punctuation = matches.get_flag("punct");
 
-    validate_encoding(in_enc)?;
     validate_encoding(out_enc)?;
     if let Some(input) = input_file {
         validate_input_file(input)?;
@@ -253,23 +257,12 @@ fn handle_convert(matches: &ArgMatches) -> Result<(), Box<dyn std::error::Error>
 
     let mut cc = build_opencc(matches)?;
 
-    let is_console = input_file.is_none();
-    let mut input: Box<dyn Read> = match input_file {
-        Some(file_name) => Box::new(open_input_file(file_name)?),
-        None => {
-            if io::stdin().is_terminal() {
-                println!("Input text to convert, <ctrl-z/d> to submit:");
-            }
-            Box::new(BufReader::new(io::stdin().lock()))
-        }
-    };
-
-    let mut buffer = read_input(&mut *input, is_console)?;
-    if should_remove_bom(in_enc, out_enc) {
-        remove_utf8_bom(&mut buffer);
-    }
-
-    let input_str = decode_input(&buffer, in_enc)?;
+    let input_str = read_convert_input(
+        input_file.map(String::as_str),
+        in_enc,
+        matches.get_flag("quiet"),
+        "Input text to convert, <ctrl-z/d> to submit:",
+    )?;
     if matches.get_flag("keep-ids") {
         cc.set_preserve_ids(true);
     }
@@ -336,22 +329,6 @@ fn handle_office(matches: &ArgMatches) -> Result<(), Box<dyn std::error::Error>>
     )?;
 
     Ok(())
-}
-
-fn read_input(input: &mut dyn Read, is_console: bool) -> io::Result<Vec<u8>> {
-    let mut buffer = Vec::new();
-    if is_console {
-        let mut chunk = [0; 1024];
-        while let Ok(bytes_read) = input.read(&mut chunk) {
-            if bytes_read == 0 {
-                break;
-            }
-            buffer.extend_from_slice(&chunk[..bytes_read]);
-        }
-    } else {
-        input.read_to_end(&mut buffer)?;
-    }
-    Ok(buffer)
 }
 
 fn handle_pdf(matches: &ArgMatches) -> Result<(), Box<dyn std::error::Error>> {

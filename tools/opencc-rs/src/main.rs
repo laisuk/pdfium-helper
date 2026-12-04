@@ -51,14 +51,22 @@ fn main() {
                     Arg::new("in_enc")
                         .long("in-enc")
                         .value_name("encoding")
-                        .help("Input encoding (default: auto for files, UTF-8 for stdin)"),
+                        .help(
+                            "Input encoding: auto, UTF-8, UTF-16LE, UTF-16BE, \
+                             UTF-32LE, UTF-32BE, GB18030, GBK, GB2312, Big5, \
+                             Shift-JIS, etc. (default: auto for files, UTF-8 for stdin)",
+                        ),
                 )
-
                 .arg(
                     Arg::new("out_enc")
                         .long("out-enc")
+                        .value_name("encoding")
                         .default_value("UTF-8")
-                        .help("Encoding for output"),
+                        .help(
+                            "Output encoding: UTF-8, UTF-16LE (Unicode), UTF-16BE, \
+                             GB18030, GBK, GB2312, Big5, Shift-JIS, etc. \
+                             (UTF-16 output includes BOM)",
+                        ),
                 ),
         )
         .subcommand(

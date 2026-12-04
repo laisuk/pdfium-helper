@@ -324,13 +324,20 @@ fn enc_args(convert: bool) -> Vec<Arg> {
         .long("in-enc")
         .value_name("encoding")
         .global(true);
+
     let input = if convert {
-        input.help("Input encoding (default: auto for files, UTF-8 for stdin)")
+        input.help(
+            "Input encoding: auto, UTF-8, UTF-16LE, UTF-16BE, \
+             UTF-32LE, UTF-32BE, GB18030, GBK, GB2312, Big5, \
+             Shift-JIS, etc. (default: auto for files, UTF-8 for stdin)",
+        )
     } else {
-        input
-            .default_value("UTF-8")
-            .help("Encoding for input: UTF-8|GB2312|GBK|gb18030|BIG5")
+        input.default_value("UTF-8").help(
+            "Input encoding: UTF-8, GB18030, GBK, GB2312, \
+                 Big5, Shift-JIS, etc.",
+        )
     };
+
     vec![
         input,
         Arg::new("out_enc")
@@ -338,7 +345,11 @@ fn enc_args(convert: bool) -> Vec<Arg> {
             .value_name("encoding")
             .default_value("UTF-8")
             .global(true)
-            .help("Encoding for output: UTF-8|GB2312|GBK|gb18030|BIG5"),
+            .help(
+                "Output encoding: UTF-8, UTF-16LE (Unicode), UTF-16BE, \
+                 GB18030, GBK, GB2312, Big5, Shift-JIS, etc. \
+                 (UTF-16 output includes BOM)",
+            ),
     ]
 }
 

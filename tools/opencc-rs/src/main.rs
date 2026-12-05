@@ -8,7 +8,7 @@ use opencc_fmmseg::{
 use opencc_utils::{
     convert_office_document, encode_and_write_output, exit_on_error, extract_pdf,
     handle_pdf_with_converter, open_output, read_convert_input, validate_distinct_input_output,
-    validate_encoding, validate_input_file, validate_output_path, NormalizationMode, PdfOptions,
+    validate_output_encoding, validate_input_file, validate_output_path, NormalizationMode, PdfOptions,
 };
 use std::path::PathBuf;
 use std::sync::OnceLock;
@@ -250,7 +250,7 @@ fn handle_convert(matches: &ArgMatches) -> Result<(), Box<dyn std::error::Error>
     let out_enc = matches.get_one::<String>("out_enc").unwrap();
     let punctuation = matches.get_flag("punct");
 
-    validate_encoding(out_enc)?;
+    validate_output_encoding(out_enc)?;
     if let Some(input) = input_file {
         validate_input_file(input)?;
     }

@@ -226,7 +226,7 @@ pub fn validate_input_encoding(enc: &str) -> io::Result<()> {
     resolve_input_encoding(enc).map(|_| ())
 }
 
-pub fn validate_encoding(enc: &str) -> io::Result<()> {
+pub fn validate_output_encoding(enc: &str) -> io::Result<()> {
     if resolve_utf16_endian(enc).is_some() || Encoding::for_label(enc.as_bytes()).is_some() {
         Ok(())
     } else {
@@ -862,7 +862,7 @@ mod tests {
         assert!(validate_input_encoding("UTF-16BE").is_ok());
         assert_eq!(decode_input(&[0, b'A'], "UTF-16BE").unwrap(), "A");
 
-        assert!(validate_encoding("cp1201").is_ok());
+        assert!(validate_output_encoding("cp1201").is_ok());
         assert_eq!(
             validate_input_encoding("cp1201").unwrap_err().kind(),
             io::ErrorKind::InvalidInput
@@ -875,10 +875,10 @@ mod tests {
 
     #[test]
     fn validate_encoding_rejects_unknown_labels() {
-        assert!(validate_encoding("UTF-8").is_ok());
-        assert!(validate_encoding("BIG5").is_ok());
+        assert!(validate_output_encoding("UTF-8").is_ok());
+        assert!(validate_output_encoding("BIG5").is_ok());
         assert_eq!(
-            validate_encoding("definitely-not-an-encoding")
+            validate_output_encoding("definitely-not-an-encoding")
                 .unwrap_err()
                 .kind(),
             io::ErrorKind::InvalidInput

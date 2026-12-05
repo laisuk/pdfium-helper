@@ -9,7 +9,7 @@ use opencc_utils::{
     convert_office_document, decode_input, encode_and_write_output, exit_on_error, extract_pdf,
     handle_pdf_with_converter, normalize_line_endings, normalize_with, open_input_file,
     open_output, read_convert_input, remove_utf8_bom, should_remove_bom,
-    validate_distinct_input_output, validate_encoding, validate_input_encoding, validate_input_file,
+    validate_distinct_input_output, validate_output_encoding, validate_input_encoding, validate_input_file,
     validate_output_path,
     NormalizationMode, PdfOptions,
 };
@@ -362,7 +362,7 @@ fn handle_convert(matches: &ArgMatches) -> Result<(), Box<dyn std::error::Error>
     let out_enc = matches.get_one::<String>("out_enc").unwrap();
     let punctuation = matches.get_flag("punct");
 
-    validate_encoding(out_enc)?;
+    validate_output_encoding(out_enc)?;
     if let Some(input) = input_file {
         validate_input_file(input)?;
     }
@@ -456,7 +456,7 @@ fn handle_segment(matches: &ArgMatches) -> Result<(), Box<dyn std::error::Error>
     let hmm = !matches.get_flag("no_hmm");
 
     validate_input_encoding(in_enc)?;
-    validate_encoding(out_enc)?;
+    validate_output_encoding(out_enc)?;
     if let Some(input) = input_file {
         validate_input_file(input)?;
     }

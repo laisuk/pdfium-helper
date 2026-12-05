@@ -29,17 +29,10 @@ pub fn exit_on_error(result: Result<(), Box<dyn std::error::Error>>) {
 }
 
 pub fn decode_input(buffer: &[u8], enc: &str) -> io::Result<String> {
-    validate_encoding(enc)?;
+    let encoding = resolve_input_encoding(enc)?;
     if enc.eq_ignore_ascii_case("UTF-8") {
         return Ok(String::from_utf8_lossy(buffer).into_owned());
     }
-
-    let encoding = Encoding::for_label(enc.as_bytes()).ok_or_else(|| {
-        io::Error::new(
-            io::ErrorKind::InvalidInput,
-            format!("Unsupported encoding: {enc}"),
-        )
-    })?;
 
     let mut reader = DecodeReaderBytesBuilder::new()
         .encoding(Some(encoding))
@@ -218,6 +211,19 @@ fn resolve_utf16_endian(enc: &str) -> Option<bool> {
         "utf16be" | "unicodefffe" | "cp1201" | "1201" => Some(true),
         _ => None,
     }
+}
+
+fn resolve_input_encoding(enc: &str) -> io::Result<&'static Encoding> {
+    Encoding::for_label(enc.as_bytes()).ok_or_else(|| {
+        io::Error::new(
+            io::ErrorKind::InvalidInput,
+            format!("Unsupported encoding: {enc}"),
+        )
+    })
+}
+
+pub fn validate_input_encoding(enc: &str) -> io::Result<()> {
+    resolve_input_encoding(enc).map(|_| ())
 }
 
 pub fn validate_encoding(enc: &str) -> io::Result<()> {
@@ -849,6 +855,22 @@ mod tests {
             |_| panic!("extended normalizer should not run"),
         );
         assert_eq!(normalized, "compat");
+    }
+
+    #[test]
+    fn input_validation_matches_decoder_for_utf16_labels() {
+        assert!(validate_input_encoding("UTF-16BE").is_ok());
+        assert_eq!(decode_input(&[0, b'A'], "UTF-16BE").unwrap(), "A");
+
+        assert!(validate_encoding("cp1201").is_ok());
+        assert_eq!(
+            validate_input_encoding("cp1201").unwrap_err().kind(),
+            io::ErrorKind::InvalidInput
+        );
+        assert_eq!(
+            decode_input(&[0, b'A'], "cp1201").unwrap_err().kind(),
+            io::ErrorKind::InvalidInput
+        );
     }
 
     #[test]

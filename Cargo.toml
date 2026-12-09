@@ -39,10 +39,9 @@ include = [
 ]
 
 [dependencies]
-#libloading = "=0.8"
-thiserror = "=2.0.20"
+thiserror = "2.0.20"
 anyhow = "1.0"
-smallvec = "=1.16"
+smallvec = "1.16"
 regex = "1.13"
 unicode-general-category = "1"
 

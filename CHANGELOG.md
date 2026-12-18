@@ -12,6 +12,8 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 - Ported the `OpenCC` decoder refactor for embedded Pdfium, including selected `ruzstd` v0.9.1 changes and subsequent
   upstream fixes. Raised the history-window limit from 100 MiB to 128 MiB and made history allocation lazy.
+- Optimized shared PDF page normalization with a single-pass implementation, reducing intermediate allocations while
+  preserving byte-for-byte native and WASM output compatibility.
 
 ### Fixed
 

@@ -628,7 +628,7 @@ dependencies = [
 
 [[package]]
 name = "pdfium-helper-wasm"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "opencc-office-converter",
  "pdfium-helper",

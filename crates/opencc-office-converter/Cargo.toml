@@ -14,9 +14,9 @@ extractor = ["dep:quick-xml", "dep:kuchiki", "dep:markup5ever", "dep:thiserror"]
 regex = "1.13"
 # Support crates for the private ZIP module (Stored + Rust 1.75-compatible DEFLATE).
 crc32fast = "1.5"
-flate2 = { version = "=1.1.1", default-features = false, features = ["rust_backend"] }
+flate2 = { version = "=1.1.11", default-features = false, features = ["rust_backend"] }
 indexmap = "=2.7.1"
-memchr = "2.7"
+memchr = "2.8"
 quick-xml = { version = "=0.39.4", optional = true }
 kuchiki = { version = "=0.8.1", optional = true }
 # Share the HTML5 entity table with Kuchiki's parser.

@@ -4,15 +4,16 @@ use clap::{Arg, ArgMatches, Command};
 use opencc_jieba_rs::{
     CustomDictFileSpec as CustomDictFileSpecJieba, CustomDictMode as CustomDictModeJieba,
     DictSlot as DictSlotJieba, OpenCC as OpenccJieba, OpenccConfig as OpenccJiebaConfig,
+    TokenizeMode,
 };
 use opencc_utils::{
     convert_office_document, decode_input, encode_and_write_output, exit_on_error, extract_pdf,
     handle_pdf_with_converter, normalize_line_endings, normalize_with, open_input_file,
     open_output, read_convert_input, remove_utf8_bom, should_remove_bom,
-    validate_distinct_input_output, validate_output_encoding, validate_input_encoding, validate_input_file,
-    validate_output_path,
-    NormalizationMode, PdfOptions,
+    validate_distinct_input_output, validate_input_encoding, validate_input_file,
+    validate_output_encoding, validate_output_path, NormalizationMode, PdfOptions,
 };
+use std::fmt::Write as _;
 use std::io::{self, BufRead, BufReader, IsTerminal, Read};
 use std::path::PathBuf;
 use std::sync::OnceLock;
@@ -157,6 +158,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         .long("no-hmm")
                         .action(clap::ArgAction::SetTrue)
                         .help("Disable HMM for segmentation and tagging"),
+                )
+                .arg(
+                    Arg::new("show-offsets")
+                        .long("show-offsets")
+                        .action(clap::ArgAction::SetTrue)
+                        .conflicts_with_all(["delimiter", "separator"])
+                        .help("Output escaped token text and scalar/UTF-8 byte offsets as TSV (cut/search only)"),
                 )
                 .args(normalization_args())
                 .arg(user_dict_arg())
@@ -454,6 +462,10 @@ fn handle_segment(matches: &ArgMatches) -> Result<(), Box<dyn std::error::Error>
     let in_enc = matches.get_one::<String>("in_enc").unwrap();
     let out_enc = matches.get_one::<String>("out_enc").unwrap();
     let hmm = !matches.get_flag("no_hmm");
+    let show_offsets = matches.get_flag("show-offsets");
+    if show_offsets && !matches!(mode.as_str(), "cut" | "search") {
+        return Err("--show-offsets requires --mode cut or search".into());
+    }
 
     validate_input_encoding(in_enc)?;
     validate_output_encoding(out_enc)?;
@@ -502,26 +514,47 @@ fn handle_segment(matches: &ArgMatches) -> Result<(), Box<dyn std::error::Error>
         input_str = input_str.trim_end_matches('\n').to_string();
     }
 
-    let output_str = match mode.as_str() {
-        "search" => opencc.jieba_cut_for_search(&input_str, hmm).join(delimiter),
-        "all" => opencc.jieba_cut_all(&input_str).join(delimiter),
-        "tag" => {
-            let pairs = opencc.jieba_tag(&input_str, hmm);
-            let mut out = String::new();
-
-            for (i, (w, t)) in pairs.into_iter().enumerate() {
-                if i > 0 {
-                    out.push_str(delimiter);
-                }
-                out.push_str(&w);
-                out.push_str(separator);
-                out.push_str(&t);
-            }
-
-            out
+    let output_str = if show_offsets {
+        let tokenize_mode = if mode == "search" {
+            TokenizeMode::Search
+        } else {
+            TokenizeMode::Default
+        };
+        let mut out = String::from("word\tstart\tend\tbyte_start\tbyte_end\n");
+        for token in opencc.tokenize(&input_str, tokenize_mode, hmm) {
+            writeln!(
+                out,
+                "{}\t{}\t{}\t{}\t{}",
+                token.word.escape_debug(),
+                token.start,
+                token.end,
+                token.byte_start,
+                token.byte_end
+            )?;
         }
-        // _ => opencc.jieba_cut(&input_str, hmm).join(delimiter),
-        _ => opencc.jieba_cut_and_join(&input_str, hmm, delimiter),
+        out
+    } else {
+        match mode.as_str() {
+            "search" => opencc.jieba_cut_for_search(&input_str, hmm).join(delimiter),
+            "all" => opencc.jieba_cut_all(&input_str).join(delimiter),
+            "tag" => {
+                let pairs = opencc.jieba_tag(&input_str, hmm);
+                let mut out = String::new();
+
+                for (i, (w, t)) in pairs.into_iter().enumerate() {
+                    if i > 0 {
+                        out.push_str(delimiter);
+                    }
+                    out.push_str(&w);
+                    out.push_str(separator);
+                    out.push_str(&t);
+                }
+
+                out
+            }
+            // _ => opencc.jieba_cut(&input_str, hmm).join(delimiter),
+            _ => opencc.jieba_cut_and_join(&input_str, hmm, delimiter),
+        }
     };
 
     let (is_console_output, mut output) = open_output(output_file)?;

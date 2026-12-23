@@ -8,6 +8,12 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [0.1.8] - Unreleased
 
+### Added
+
+- Added `opencc-jieba segment --show-offsets` for cut and search modes, emitting
+  escaped token text and zero-based, end-exclusive Unicode scalar and UTF-8
+  byte offsets as TSV in native order after input preprocessing.
+
 ### Changed
 
 - Ported the `OpenCC` decoder refactor for embedded Pdfium, including selected `ruzstd` v0.9.1 changes and subsequent

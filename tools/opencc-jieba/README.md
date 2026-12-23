@@ -272,6 +272,8 @@ default is a space.
 `-s, --separator <character>`       Word/tag separator for `tag` mode;
 default is `/`.
 
+`--show-offsets`                    Emit escaped tokens and offsets as TSV (cut/search only).
+
 `--no-hmm`                          Disable HMM for segmentation and
 tagging.
 
@@ -301,7 +303,25 @@ opencc-jieba segment -i input.txt --no-hmm
 opencc-jieba segment -i input-big5.txt -o output-utf8.txt --in-enc BIG5 --out-enc UTF-8
 ```
 
-Interactive console input is line-ending normalized before segmentation.
+Use `opencc-jieba segment --show-offsets --mode search` (or `--mode cut`)
+to output TSV with a header and columns `word`, `start`, `end`,
+`byte_start`, and `byte_end`. Token text uses Rust's reversible
+`str::escape_debug()` convention, including escaped backslashes, tabs,
+newlines, NULs, and Unicode escapes. Search mode preserves native emission
+order and overlapping tokens. Offsets are zero-based and end-exclusive,
+measured in Unicode scalar values and UTF-8 bytes respectively. Empty input
+emits only the header. Modes `all` and `tag` and explicit `--delim` or
+`--separator` options are incompatible with this flag.
+
+Offsets index the decoded, preprocessed segmentation input. When literal
+`UTF-8` input encoding is selected, a leading UTF-8 BOM is retained for
+literal `UTF-8` output and removed for other output encoding labels.
+Other input encodings use the existing decoder's BOM handling. Optional
+`--norm-compat` and `--norm-compat-extended` normalization runs before
+tokenization and may change characters and their lengths. Extended
+normalization takes precedence. Stdin converts CRLF and standalone CR
+to LF and removes all trailing LFs; file input preserves line endings and
+trailing newlines. Output follows the existing encoding rules.
 
 ------------------------------------------------------------------------
 

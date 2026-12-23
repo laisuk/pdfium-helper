@@ -10,11 +10,34 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Added `pdfium-helper-wasm` for client-side PDF text extraction using bundled PDFium 159.0.8152.0,
+  with native-equivalent page normalization, untrusted text-overlay filtering, and CJK paragraph reflow.
+- Added a reusable browser extraction bridge with lazy runtime initialization, retry support, per-page
+  progress callbacks, optional page headers, cancellation between pages, and a local-file demo.
+- Added custom heading regex support and validation to WASM, with Rust regex diagnostics and live
+  validation in the browser demo.
+- Added optional streaming EPUB, DOCX, and ODT plain-text extraction to `opencc-office-converter` v0.2.0
+  via the `extractor` feature, with path and `Read + Seek` APIs, EPUB HTML5 parser fallback, and GUI-output
+  regression fixtures. Exposed all three extractors to WASM for in-memory document bytes.
+- Added automatic CJK input encoding detection to `opencc-rs convert` and `opencc-jieba convert`, supporting
+  ASCII, UTF-8, UTF-16, UTF-32 BOMs, Big5, GB18030, and Shift-JIS. File input defaults to `auto`, stdin
+  defaults to UTF-8, and BOMs are recognized for both. Undetectable files require an explicit `--in-enc`.
+- Added native UTF-16LE/BE output with BOM to both CLI tools, including Unicode and CP1200/CP1201 aliases.
+
 - Added `opencc-jieba segment --show-offsets` for cut and search modes, emitting
   escaped token text and zero-based, end-exclusive Unicode scalar and UTF-8
   byte offsets as TSV in native order after input preprocessing.
 
 ### Changed
+
+- Extracted shared PDF page normalization, overlay filtering, and heading-pattern compilation into the core
+  crate for native and WASM reuse. Restricted native Pdfium loading and embedded decoding to non-WASM targets.
+- Improved shared CLI output encoding in `opencc-utils`, retaining the UTF-8 fast path for recognized aliases
+  and warning when legacy encodings emit HTML numeric character references for unrepresentable characters.
+- Updated `opencc-rs` and `opencc-fmmseg` to v0.13.4, and `opencc-jieba` and `opencc-jieba-rs` to v0.9.2;
+  switched the latter library to its upstream Git dependency.
+- Updated workspace dependencies, including `flate2` to 1.1.11 and `memchr` to 2.8, and relaxed selected
+  dependency pins. Pinned `wasm-bindgen` to 0.2.117 for Rust 1.75 compatibility.
 
 - Ported the `OpenCC` decoder refactor for embedded Pdfium, including selected `ruzstd` v0.9.1 changes and subsequent
   upstream fixes. Raised the history-window limit from 100 MiB to 128 MiB and made history allocation lazy.
@@ -22,6 +45,10 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   preserving byte-for-byte native and WASM output compatibility.
 
 ### Fixed
+
+- Separated input and output encoding validation in `opencc-utils` so `opencc-jieba segment --in-enc`
+  accepts only labels supported by its decoder, while output retains its additional UTF-16 aliases.
+- Suppressed an unused symlink-target warning in the vendored ZIP module on non-Unix/Windows targets.
 
 - Enforced Zstandard block size limits, checked repeat-offset arithmetic, and rejected reserved sequence compression
   mode bits. Frames with missing or inaccurate content sizes remain supported within the decoder's format limits.

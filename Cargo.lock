@@ -521,7 +521,7 @@ checksum = "384b8ab6d37215f3c5301a95a4accb5d64aa607f1fcb26a11b5303878451b4fe"
 [[package]]
 name = "opencc-fmmseg"
 version = "0.13.4"
-source = "git+https://github.com/laisuk/opencc-fmmseg.git?branch=master#4f91bc05001938561b6d479ffbb03c2863febbc1"
+source = "git+https://github.com/laisuk/opencc-fmmseg.git?branch=master#15cefb97f40e7f8fb260a0b5d44d67d62cf1e92a"
 dependencies = [
  "rayon",
  "regex",
@@ -543,7 +543,7 @@ dependencies = [
 [[package]]
 name = "opencc-jieba-rs"
 version = "0.9.2"
-source = "git+https://github.com/laisuk/opencc-jieba-rs.git?branch=master#17e5ec6ae5824414781c272a71d78df314b2a6ef"
+source = "git+https://github.com/laisuk/opencc-jieba-rs.git?branch=master#16949decc98036e78def4df27be22770967bd23d"
 dependencies = [
  "bytecount",
  "rayon",

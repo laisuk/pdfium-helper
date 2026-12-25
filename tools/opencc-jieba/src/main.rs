@@ -265,7 +265,7 @@ fn user_dict_arg() -> Arg {
         .long("user-dict-file")
         .value_name("FILE")
         .action(clap::ArgAction::Append)
-        .help("Jieba user dictionary file; may be specified multiple times")
+        .help("Jieba dictionary: word [freq] [tag]. Omitted frequencies are suggested automatically. Repeat -U in loading order.")
 }
 
 fn common_args() -> Vec<Arg> {
@@ -665,7 +665,9 @@ fn load_user_dict_files(
 ) -> Result<(), Box<dyn std::error::Error>> {
     if let Some(paths) = matches.get_many::<String>("user-dict-file") {
         for path in paths {
-            opencc.load_user_dict(path)?;
+            opencc
+                .load_user_dict(path)
+                .map_err(|err| format!("failed to load -U dictionary '{path}': {err}"))?;
         }
     }
 

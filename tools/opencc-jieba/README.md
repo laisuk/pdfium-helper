@@ -338,6 +338,12 @@ tokenization:
 opencc-jieba segment -U words.txt -U names.txt -i input.txt
 ```
 
+Each nonblank line accepts `word`, `word freq`, `word tag`, or `word freq tag`.
+Jieba suggests missing frequencies in file and command-line order. Explicit
+frequencies are nonnegative integers, including zero. A tag without a frequency
+must contain only letters. Invalid entries reject the file and report its path
+and line number.
+
 For conversion commands, Jieba user dictionaries are loaded before
 custom OpenCC dictionaries.
 

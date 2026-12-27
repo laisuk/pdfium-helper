@@ -15,3 +15,4 @@ encoding_rs_io = "0.1"
 opencc-office-converter = { path = "../opencc-office-converter" }
 pdfium-helper = { path = "../.." }
 sha2 = "=0.10.9"
+same-file = "1.0.6"

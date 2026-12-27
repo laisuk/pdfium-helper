@@ -298,41 +298,111 @@ pub fn validate_distinct_input_output<I: AsRef<Path>, O: AsRef<Path>>(
         ));
     }
 
-    // Canonical alias detection is an additional safety check, not a
-    // requirement for overwriting a distinct output. Some mapped/network
-    // filesystems do not support Windows' canonicalization operation and
-    // return ERROR_INVALID_FUNCTION for otherwise valid existing files.
-    if output_path.exists() {
-        if let (Ok(input), Ok(output)) = (
-            std::fs::canonicalize(input_path),
-            std::fs::canonicalize(output_path),
-        ) {
-            if output == input {
-                return Err(io::Error::new(
-                    io::ErrorKind::InvalidInput,
-                    format!(
-                        "Input and output refer to the same file: {}",
-                        output_path.display()
-                    ),
-                ));
-            }
-        }
+    if output_path.try_exists()? && same_file::is_same_file(input_path, output_path)? {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            format!(
+                "Input and output refer to the same file: {}",
+                output_path.display()
+            ),
+        ));
     }
     Ok(())
 }
 
-pub fn open_output(output_file: Option<&String>) -> io::Result<(bool, Box<dyn Write>)> {
-    let is_console_output = output_file.is_none();
+struct TempOutput {
+    path: std::path::PathBuf,
+    committed: bool,
+}
 
-    let output: Box<dyn Write> = match output_file {
-        Some(file_name) => {
-            validate_output_path(file_name)?;
-            Box::new(BufWriter::new(File::create(file_name)?))
+impl Drop for TempOutput {
+    fn drop(&mut self) {
+        if !self.committed {
+            let _ = std::fs::remove_file(&self.path);
         }
-        None => Box::new(BufWriter::new(io::stdout().lock())),
-    };
+    }
+}
 
-    Ok((is_console_output, output))
+impl TempOutput {
+    fn create(destination: &Path) -> io::Result<(Self, File)> {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        static NEXT: AtomicUsize = AtomicUsize::new(0);
+        loop {
+            let id = NEXT.fetch_add(1, Ordering::Relaxed);
+            let path =
+                destination.with_file_name(format!(".opencc-{}-{id}.tmp", std::process::id()));
+            if path == destination {
+                continue;
+            }
+            match File::options().write(true).create_new(true).open(&path) {
+                Ok(file) => {
+                    return Ok((
+                        Self {
+                            path,
+                            committed: false,
+                        },
+                        file,
+                    ))
+                }
+                Err(error) if error.kind() == io::ErrorKind::AlreadyExists => continue,
+                Err(error) => return Err(error),
+            }
+        }
+    }
+
+    fn commit(mut self, destination: &Path) -> io::Result<()> {
+        std::fs::rename(&self.path, destination)?;
+        self.committed = true;
+        Ok(())
+    }
+}
+
+/// Regular files use sibling rename (Unix rename or Windows MoveFileEx with
+/// replacement, which can fail for read-only or delete-locked targets).
+/// This replaces the directory entry and its metadata, not other hard links.
+/// Flush and close precede publication. No file or directory sync is done
+/// for power-loss durability. Devices and stdout stream directly.
+pub fn write_output(
+    path: Option<&Path>,
+    write: impl FnOnce(&mut dyn Write) -> io::Result<()>,
+) -> io::Result<()> {
+    let mut temp = None;
+    let mut writer: Box<dyn Write> = match path {
+        None => Box::new(BufWriter::new(io::stdout().lock())),
+        Some(path) => {
+            validate_output_path(path)?;
+            let resolved;
+            let destination = if path.is_symlink() {
+                resolved = path.canonicalize()?;
+                resolved.as_path()
+            } else {
+                path
+            };
+            let regular = match std::fs::metadata(destination) {
+                Ok(meta) if meta.is_file() && meta.permissions().readonly() => {
+                    return Err(io::ErrorKind::PermissionDenied.into())
+                }
+                Ok(meta) => meta.is_file(),
+                Err(error) if error.kind() == io::ErrorKind::NotFound => true,
+                Err(error) => return Err(error),
+            };
+            let file = if regular {
+                let (guard, file) = TempOutput::create(destination)?;
+                temp = Some((guard, destination.to_owned()));
+                file
+            } else {
+                File::options().write(true).open(destination)?
+            };
+            Box::new(BufWriter::new(file))
+        }
+    };
+    write(&mut writer)?;
+    writer.flush()?;
+    drop(writer);
+    if let Some((guard, destination)) = temp {
+        guard.commit(&destination)?;
+    }
+    Ok(())
 }
 
 pub fn should_remove_bom(in_enc: &str, out_enc: &str) -> bool {
@@ -406,7 +476,9 @@ where
 
 pub fn write_text_unix_newlines<P: AsRef<Path>>(path: P, s: &str) -> io::Result<()> {
     let normalized = s.replace("\r\n", "\n").replace('\r', "\n");
-    std::fs::write(path, normalized.as_bytes())
+    write_output(Some(path.as_ref()), |writer| {
+        writer.write_all(normalized.as_bytes())
+    })
 }
 
 pub fn convert_office_document<F>(
@@ -490,10 +562,10 @@ where
             eprintln!("{}\n📁  Output saved to: {}", result.message, final_output);
         }
         Ok(result) => {
-            eprintln!("❌  Office document conversion failed: {}", result.message);
+            return Err(format!("Office document conversion failed: {}", result.message).into());
         }
         Err(e) => {
-            eprintln!("❌  Error: {}", e);
+            return Err(e.into());
         }
     }
 
@@ -936,5 +1008,82 @@ mod tests {
         std::fs::remove_file(&output).unwrap();
 
         assert!(result.is_ok());
+    }
+}
+
+#[cfg(test)]
+mod output_tests {
+    use super::*;
+    use std::fs;
+
+    #[test]
+    fn transactional_text_output() -> io::Result<()> {
+        let dir = std::env::temp_dir().join(format!("opencc-output-{}", std::process::id()));
+        fs::create_dir(&dir)?;
+        let path = dir.join("out");
+        write_text_unix_newlines(&path, "a\r\nb\rc")?;
+        assert_eq!(fs::read(&path)?, b"a\nb\nc");
+        for (encoding, expected) in [
+            ("UTF-16LE", &b"\xff\xfeA\0"[..]),
+            ("UTF-16BE", &b"\xfe\xff\0A"[..]),
+            ("UTF-8", &b"A"[..]),
+        ] {
+            write_output(Some(&path), |out| {
+                encode_and_write_output("A", encoding, out)
+            })?;
+            assert_eq!(fs::read(&path)?, expected);
+        }
+
+        let alias = dir.join("alias");
+        fs::hard_link(&path, &alias)?;
+        assert!(validate_distinct_input_output(&path, &alias).is_err());
+        fs::remove_file(&alias)?;
+        #[cfg(unix)]
+        {
+            std::os::unix::fs::symlink(&path, &alias)?;
+            assert!(validate_distinct_input_output(&path, &alias).is_err());
+            fs::remove_file(&alias)?;
+        }
+
+        assert!(write_output(Some(&path), |out| {
+            out.write_all(b"partial")?;
+            out.flush()?;
+            Err(io::Error::other("injected write failure"))
+        })
+        .is_err());
+        assert_eq!(fs::read(&path)?, b"A");
+        assert_eq!(fs::read_dir(&dir)?.count(), 1);
+
+        #[cfg(windows)]
+        {
+            use std::os::windows::fs::OpenOptionsExt;
+            let lock = File::options().read(true).share_mode(1).open(&path)?;
+            assert!(write_text_unix_newlines(&path, "locked").is_err());
+            drop(lock);
+            let mut permissions = fs::metadata(&path)?.permissions();
+            let original = permissions.clone();
+            permissions.set_readonly(true);
+            fs::set_permissions(&path, permissions)?;
+            let result = write_text_unix_newlines(&path, "read only");
+            fs::set_permissions(&path, original)?;
+            assert!(result.is_err());
+            assert_eq!(fs::read(&path)?, b"A");
+        }
+
+        let (guard, file) = TempOutput::create(&path)?;
+        drop(file);
+        assert!(guard.commit(&dir).is_err());
+        assert_eq!(fs::read_dir(&dir)?.count(), 1);
+        fs::remove_file(path)?;
+        fs::remove_dir(dir)
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn device_flush_failure() {
+        let full = Path::new("/dev/full");
+        if full.exists() {
+            assert!(write_text_unix_newlines(full, "pending").is_err());
+        }
     }
 }

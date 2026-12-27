@@ -46,6 +46,11 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- `opencc-rs` and `opencc-jieba` now replace TXT files only after writing and flushing succeed.
+  This covers text conversion, Jieba segmentation, PDF extraction, and PDF conversion.
+  A failed write or rename preserves the existing file. Both CLIs also reject hard links
+  that point to the input file.
+- Office conversion failures now return a nonzero exit status.
 - Separated input and output encoding validation in `opencc-utils` so `opencc-jieba segment --in-enc`
   accepts only labels supported by its decoder, while output retains its additional UTF-16 aliases.
 - Suppressed an unused symlink-target warning in the vendored ZIP module on non-Unix/Windows targets.

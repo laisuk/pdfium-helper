@@ -55,3 +55,17 @@ fn pdf_extract_needs_no_config_or_conversion_engine() {
     assert!(!std::fs::read_to_string(&output).unwrap().is_empty());
     std::fs::remove_file(output).unwrap();
 }
+
+#[cfg(unix)]
+#[test]
+fn stdout_failure_is_fatal() {
+    if let Ok(full) = std::fs::File::options().write(true).open("/dev/full") {
+        let status = Command::new(env!("CARGO_BIN_EXE_opencc-rs"))
+            .args(["convert", "-c", "t2s"])
+            .stdin(Stdio::null())
+            .stdout(full)
+            .status()
+            .unwrap();
+        assert!(!status.success());
+    }
+}

@@ -193,3 +193,26 @@ fn user_files_load_in_order_and_report_the_failing_path() {
     std::fs::remove_file(first).unwrap();
     std::fs::remove_file(second).unwrap();
 }
+
+#[test]
+fn segment_file_modes_replace_existing_output() {
+    let path = std::env::temp_dir().join(format!("segment-{}.txt", std::process::id()));
+    let input = path.with_extension("input");
+    std::fs::write(&input, "中文").unwrap();
+    for mode in ["--show-offsets", "--mode=tag"] {
+        std::fs::write(&path, "old").unwrap();
+        let result = Command::new(env!("CARGO_BIN_EXE_opencc-jieba"))
+            .args(["segment", mode, "-i"])
+            .arg(&input)
+            .arg("-o")
+            .arg(&path)
+            .output()
+            .unwrap();
+        assert!(result.status.success(), "{:?}", result);
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert!(text.contains("中文"));
+        assert_eq!(text.starts_with(HEADER), mode == "--show-offsets");
+    }
+    std::fs::remove_file(input).unwrap();
+    std::fs::remove_file(path).unwrap();
+}

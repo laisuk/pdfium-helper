@@ -9,9 +9,9 @@ use opencc_jieba_rs::{
 use opencc_utils::{
     convert_office_document, decode_input, encode_and_write_output, exit_on_error, extract_pdf,
     handle_pdf_with_converter, normalize_line_endings, normalize_with, open_input_file,
-    open_output, read_convert_input, remove_utf8_bom, should_remove_bom,
-    validate_distinct_input_output, validate_input_encoding, validate_input_file,
-    validate_output_encoding, validate_output_path, NormalizationMode, PdfOptions,
+    read_convert_input, remove_utf8_bom, should_remove_bom, validate_distinct_input_output,
+    validate_input_encoding, validate_input_file, validate_output_encoding, validate_output_path,
+    write_output, NormalizationMode, PdfOptions,
 };
 use std::fmt::Write as _;
 use std::io::{self, BufRead, BufReader, IsTerminal, Read};
@@ -400,7 +400,7 @@ fn handle_convert(matches: &ArgMatches) -> Result<(), Box<dyn std::error::Error>
     );
     let output_str = converter.convert(&input_str);
 
-    let (is_console_output, mut output) = open_output(output_file)?;
+    let is_console_output = output_file.is_none();
 
     let final_output = if is_console_output && !output_str.ends_with('\n') {
         format!("{output_str}\n")
@@ -408,8 +408,9 @@ fn handle_convert(matches: &ArgMatches) -> Result<(), Box<dyn std::error::Error>
         output_str
     };
 
-    encode_and_write_output(&final_output, out_enc, &mut *output)?;
-    output.flush()?;
+    write_output(output_file.map(std::path::Path::new), |output| {
+        encode_and_write_output(&final_output, out_enc, output)
+    })?;
 
     Ok(())
 }
@@ -557,7 +558,7 @@ fn handle_segment(matches: &ArgMatches) -> Result<(), Box<dyn std::error::Error>
         }
     };
 
-    let (is_console_output, mut output) = open_output(output_file)?;
+    let is_console_output = output_file.is_none();
 
     let final_output = if is_console_output && !output_str.ends_with('\n') {
         format!("{output_str}\n")
@@ -565,8 +566,9 @@ fn handle_segment(matches: &ArgMatches) -> Result<(), Box<dyn std::error::Error>
         output_str
     };
 
-    encode_and_write_output(&final_output, out_enc, &mut *output)?;
-    output.flush()?;
+    write_output(output_file.map(std::path::Path::new), |output| {
+        encode_and_write_output(&final_output, out_enc, output)
+    })?;
 
     Ok(())
 }

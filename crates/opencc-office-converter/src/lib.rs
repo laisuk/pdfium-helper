@@ -219,10 +219,9 @@ impl OfficeConverter {
         let out_cursor = Cursor::new(Vec::<u8>::new());
         let mut z_out = ZipWriter::new(out_cursor);
 
-        let converted_count =
-            Self::convert_zip_stream(reader, &mut z_out, &format, converter, keep_font)?;
-
-        let out_cursor = z_out.finish()?;
+        let result =
+            Self::convert_zip_stream(reader, &mut z_out, &format, converter, keep_font);
+        let (out_cursor, converted_count) = z_out.finish_after(result)?;
         let out_bytes = out_cursor.into_inner();
         Self::validate_zip_bytes(&out_bytes)?;
         Ok((out_bytes, converted_count))
@@ -732,8 +731,8 @@ fn replace_with_temp(
     let (mut guard, zip_file) = TempOutput::create(final_out)?;
     {
         let mut zw = ZipWriter::new(zip_file);
-        write_zip(&mut zw)?;
-        drop(zw.finish()?);
+        let result = write_zip(&mut zw);
+        drop(zw.finish_after(result)?);
     }
     guard.replace(final_out)
 }

@@ -65,3 +65,12 @@ on updates. Do not close an advisory just because zip vanished from Cargo.lock.
 - Original ZIP license SHA-256 matches the supplied source exactly.
 
 No cross-platform runtime or large real-world Office/EPUB corpus testing was run.
+
+## DEFLATE encoder reuse
+
+Ported from opencc-fmmseg 4743864 with flate2 1.2.0 and rust_backend.
+Each writer caches one reset raw encoder. Reset finishes the entry before
+size accounting and detaches the output. Only the same level reuses the
+encoder. Stored entries may intervene. Decoders remain per entry.
+Regression tests compare fresh streams and cover level changes, Stored
+gaps, reverse reads, aborted writes and empty entries.

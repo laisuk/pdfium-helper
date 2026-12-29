@@ -1,6 +1,6 @@
 [package]
 name = "pdfium-helper-wasm"
-version = "0.1.2"
+version = "0.1.3"
 edition = "2021"
 description = "PDFium WebAssembly text extraction and CJK paragraph reflow"
 repository = "https://github.com/laisuk/pdfium-helper"

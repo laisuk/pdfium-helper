@@ -7,6 +7,11 @@ use opencc_office_converter::{
 use wasm_bindgen::prelude::*;
 
 #[wasm_bindgen]
+pub fn version() -> String {
+    env!("CARGO_PKG_VERSION").into()
+}
+
+#[wasm_bindgen]
 pub fn reflow(text: &str, page_headers: bool, compact: bool) -> String {
     pdfium_helper::reflow_cjk_paragraphs(text, page_headers, compact)
 }
